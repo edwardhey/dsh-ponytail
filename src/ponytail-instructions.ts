@@ -109,10 +109,11 @@ export function renderPromptSection(
   const sessionId = resolveSessionId(context)
 
   if (sessionId && typeof state.getSession === 'function') {
-    // 具名会话：锁定初始基线 baselineMode，绝不随切档变动，100% 保护会话前缀缓存（ADR-0012）
+    // 具名会话：非 off 档锁定初始基线 baselineMode，保护会话前缀缓存（ADR-0012）；
+    // 关闭态必须零注入——上下文里不留任何梯子文本，连 OFF 提醒也不发。
     const sessionState = state.getSession(sessionId)
     const baseMode = sessionState.baselineMode
-    if (!baseMode || baseMode === 'off') return ''
+    if (sessionState.effectiveMode === null || !baseMode || baseMode === 'off') return ''
     return render(skillDir, baseMode)
   }
 

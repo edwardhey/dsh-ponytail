@@ -456,6 +456,33 @@ test('renderPromptSection: 封装状态同步、关闭态守卫与动态模板�
   assert.equal(state.get(), 'ultra')
 })
 
+test('renderPromptSection: 关闭态零注入——已有会话全局切 off 与 off 期新建会话都不渲染梯子', () => {
+  let val = null
+  const storage = { read: () => val, write: (m) => { val = m }, clear: () => { val = null } }
+  const state = createPonytailState({ storage })
+  state.set('full')
+  const s1 = state.getSession('s1')
+  assert.equal(s1.baselineMode, 'full')
+
+  // 已有会话全局切 off：effectiveMode 归 null，前缀必须为空
+  state.syncGlobalModeToSessions('off')
+  assert.equal(renderPromptSection(skillDir, state, { session: { id: 's1' } }), '')
+
+  // off 期新建会话：基线锁定 off，前缀同样为空
+  const s2 = state.getSession('s2')
+  assert.equal(s2.baselineMode, 'off')
+  assert.equal(renderPromptSection(skillDir, state, { session: { id: 's2' } }), '')
+
+  // 全局 off 不误伤"基线为 full、会话内显式开启"的场景
+  state.set('full')
+  const s4 = state.getSession('s4')
+  assert.equal(s4.baselineMode, 'full')
+  state.syncGlobalModeToSessions('off')
+  state.setSessionMode('s4', 'lite')
+  assert.equal(state.getSession('s4').effectiveMode, 'lite')
+  assert.match(renderPromptSection(skillDir, state, { session: { id: 's4' } }), /PONYTAIL active - level: full/)
+})
+
 
 test('readFullConfig / writeFullConfig / resetFullConfig: 正确读写配置与一键重置', async () => {
   const { readFullConfig, writeFullConfig, resetFullConfig } = await import('../lib/ponytail-config.js')
@@ -1325,7 +1352,10 @@ test('C12 客户端产物: apply 只经官方通道接线，不发任何 HTTP �
     },
     '@deepseek-ai/dsh-client-ui-primitives': {
       StateDot: 'StateDot', Tag: 'Tag', SegmentedControl: 'SegmentedControl',
-      Switch: 'Switch', Button: 'Button',
+      Switch: 'Switch', Button: 'Button', Menu: 'Menu',
+      IconChevronDownOutlineRegular: 'IconChevronDownOutlineRegular',
+      IconChevronUpOutlineRegular: 'IconChevronUpOutlineRegular',
+      IconGaugeOutlineRegular: 'IconGaugeOutlineRegular',
     },
   }
   const globalStubs = {
@@ -1399,8 +1429,9 @@ test('C12 客户端产物: apply 只经官方通道接线，不发任何 HTTP �
     '必须经 configForms.get("ponytail") 读官方配置')
   assert.deepEqual(calls.configForms.filter((c) => c.op === 'whileServed').map((c) => c.namespaces), [['ponytail']],
     '必须经 whileServed(["ponytail"]) 跟随命名空间')
-  assert.deepEqual(calls.slots.map((s) => s.name), ['plugins.bundle.config'], 'UI 落点唯一')
-  assert.deepEqual(calls.slots.map((s) => s.key), ['@wenaixi/dsh-ponytail'], '插槽 key 为包名')
+  assert.deepEqual(calls.slots.map((s) => s.name), ['plugins.bundle.config', 'conversation.input.left'],
+    'UI 落点：配置卡片 + 输入框工具栏紧贴「已免审批」右侧的等级控件')
+  assert.deepEqual(calls.slots.map((s) => s.key).filter(Boolean), ['@wenaixi/dsh-ponytail'], '配置卡片插槽 key 为包名')
   assert.equal(calls.locale.length, 1, '必须注册一次双语字典')
 })
 
@@ -1423,6 +1454,7 @@ async function loadClientWithStubs(options = {}) {
 
   const calls = { http: [], locale: 0, slots: [], mount: 0 }
   let registered = null
+  let dockRegistered = null
   const stubs = {
     react: {
       // 元素描述对象而非 null：面板要在测试里被直接调用并检查它交给官方组件的 props。
@@ -1439,7 +1471,10 @@ async function loadClientWithStubs(options = {}) {
     },
     '@deepseek-ai/dsh-client-ui-primitives': {
       StateDot: 'StateDot', Tag: 'Tag', SegmentedControl: 'SegmentedControl',
-      Switch: 'Switch', Button: 'Button',
+      Switch: 'Switch', Button: 'Button', Menu: 'Menu',
+      IconChevronDownOutlineRegular: 'IconChevronDownOutlineRegular',
+      IconChevronUpOutlineRegular: 'IconChevronUpOutlineRegular',
+      IconGaugeOutlineRegular: 'IconGaugeOutlineRegular',
     },
   }
   const pending = []
@@ -1461,8 +1496,10 @@ async function loadClientWithStubs(options = {}) {
         slots: {
           inject: (_name, register) => {
             // 如实执行产物给的那段：它内部调用 ctx.slots.register 并返回注册结果
-            registered = register()
-            calls.slots.push(registered.options.key)
+            const entry = register()
+            calls.slots.push(entry.options.key)
+            if (entry.options.name === 'conversation.input.left') dockRegistered = entry
+            else registered = entry
             return () => {}
           },
           register: (opts, component) => ({ options: opts, component }),
@@ -1505,7 +1542,7 @@ async function loadClientWithStubs(options = {}) {
     if (savedFetch === undefined) delete globalThis.fetch
     else globalThis.fetch = savedFetch
   }
-  return { calls, registered, options }
+  return { calls, registered, dockRegistered, options }
 }
 
 test('C13 症状二: face 提供可写能力，面板代码不引用未注入的 props.scope', async () => {
@@ -1568,16 +1605,11 @@ test('C13 诊断降级: 部署没有 remote 服务时如实降级，不空转', 
 })
 
 /**
- * 等级控件只显示配置值，绝不回退到运行时推导档。
- *
- * 症状：刚安装（profile 补丁未写 defaultMode）时，等级控件把内置兜底 full 当成用户
- * 亲手选过的档位高亮成「标准」，界面在说谎——补丁那行明明写着「未设置」。
- * 判据是面板交给官方 SegmentedControl 的 props：value 必须是配置值，未配置时
- * 为真实选项 'unset'（不能是空串或不在 options 里的值，否则官方组件求下标 -1、
- * 全段 tabIndex=-1 且指示器滑出轨道，见 lib/index.js:3410-3492）。
+ * 等级控件：配置页用 SegmentedControl（显示配置值/未设置段），
+ * 输入框工具栏用官方 P.Menu 下拉（selectedId = 配置值，未配置时回退运行时生效档）。
  */
-async function renderModeControl(value, effective, controlId) {
-  const { registered } = await loadClientWithStubs({
+async function renderModeControl(value, effective, controlId, source) {
+  const { registered, dockRegistered } = await loadClientWithStubs({
     remoteNamespace: {
       snapshot: async () => ({
         ok: true,
@@ -1585,17 +1617,30 @@ async function renderModeControl(value, effective, controlId) {
       })
     },
   })
-  const face = registered.options.inject()
-  const tree = registered.component({
+  const target = source === 'panel' ? registered : dockRegistered
+  const face = target.options.inject()
+  const tree = target.component({
     usePonytailConfig: (select) => select({ status: 'ready', value, base: {}, user: {}, revision: 1, writable: true }),
     usePonytailSnapshot: (select) => select(face.hooks.ponytailSnapshot.getSnapshot()),
     mutate: face.mutate,
     reloadRemote: face.reloadRemote,
   })
-  // controlId 为空时取第一个控件（等级控件排在语言控件之前）；给出 id 时精确取指定控件。
   const find = (node) => {
     if (node === null || typeof node !== 'object') return null
-    if (node.type === 'SegmentedControl' && (!controlId || node.props.id === controlId)) return node.props
+    if (source === 'panel') {
+      if (node.type === 'SegmentedControl' && (!controlId || node.props.id === controlId)) return node.props
+    } else if (node.type === 'Menu') {
+      const all = node.props.items || []
+      const modes = all.filter((item) => item.type !== 'label' && item.type !== 'separator')
+      return {
+        value: node.props.selectedId,
+        options: modes.map((item) => ({ value: item.id, label: item.label })),
+        items: modes,
+        labelItems: all.filter((item) => item.type === 'label'),
+        anchor: node.props.anchor,
+        raw: node.props,
+      }
+    }
     for (const child of node.props && node.props.children ? [].concat(node.props.children) : []) {
       const hit = find(child)
       if (hit !== null) return hit
@@ -1607,24 +1652,65 @@ async function renderModeControl(value, effective, controlId) {
   return { control, tree }
 }
 
-test('C15 等级控件: 未配置补丁时显示「未设置」段，不把兜底档说成用户已选', async () => {
-  // 刚安装的真实形态：补丁里没有 defaultMode，effective 由内置兜底决定
+test('C15 输入框工具栏等级控件: P.Menu 下拉四段恒定，未配置时显示运行时生效档', async () => {
+  // 与宿主权限选择器同款下拉；未配置补丁时显示当前真正生效的档，让用户所见即所得
   const { control } = await renderModeControl({}, 'full')
-  assert.equal(control.value, 'unset', '未配置时选中「未设置」而不是兜底档 full')
-  assert.equal(control.options.length, 5, '未配置态末尾追加一段「未设置」')
-  assert.deepEqual(control.options.map((o) => o.value), ['off', 'lite', 'full', 'ultra', 'unset'])
-  // 与运行时推导档无关：effective 改成任何值都不能影响控件显示
-  for (const effective of ['lite', 'ultra', 'off']) {
-    const other = await renderModeControl({}, effective)
-    assert.equal(other.control.value, 'unset', 'effective=' + effective + ' 不得改变控件选中值')
+  assert.equal(control.value, 'full', '未配置时显示运行时生效档 full')
+  assert.deepEqual(control.options.map((o) => o.value), ['off', 'lite', 'full', 'ultra'], '四段恒定，无 unset')
+  assert.equal(control.anchor.props.id, 'ponytail-mode', '触发器 id 固定，便于定位')
+  const lite = await renderModeControl({}, 'lite')
+  assert.equal(lite.control.value, 'lite', '未配置时跟随运行时生效档')
+})
+
+test('C15 等级控件: 每个档位都带一句说明，且说明文案两册字典齐备', async () => {
+  // 症状：菜单只有「关闭/轻量/标准/激进」，用户不知道这些词是什么意思。
+  // 判据一：每项的 label 是两行元素（档位名 + mode.desc.<档>）；触发器 title 给当前档说明。
+  const { control } = await renderModeControl({ defaultMode: 'full' }, 'full')
+  for (const item of control.items) {
+    assert.ok(item.label && item.label.type === 'span', item.id + '：label 必须是两行容器')
+    const rows = [].concat(item.label.props.children)
+    assert.equal(rows.length, 2, item.id + '：必须一行名称 + 一行说明')
+    assert.equal([].concat(rows[1].props.children)[0], 'mode.desc.' + item.id, item.id + '：说明取自 mode.desc.<档> 字典')
+  }
+  assert.equal(control.anchor.props.title, 'mode.desc.full', '触发器 title 显示当前档说明')
+  // 判据二：四个说明键在两册字典里都有真实文案（动态拼键不会被 verify 的静态扫描覆盖）
+  const { readFile } = await import('node:fs/promises')
+  const zh = JSON.parse(await readFile(new URL('../locale/zh.json', import.meta.url), 'utf8'))
+  const en = JSON.parse(await readFile(new URL('../locale/en.json', import.meta.url), 'utf8'))
+  for (const mode of ['off', 'lite', 'full', 'ultra']) {
+    for (const [name, dict] of [['zh', zh], ['en', en]]) {
+      const text = dict['mode.desc.' + mode]
+      assert.equal(typeof text, 'string', name + ' 缺 mode.desc.' + mode)
+      assert.ok(text.length > 6, name + ' 的 mode.desc.' + mode + ' 不能是占位文案')
+    }
   }
 })
 
-test('C15 等级控件: 补丁已配置时四档、选中配置值，且不受 effective 影响', async () => {
+test('C15 等级控件: 菜单顶部有插件说明，chevron 展开时旋转', async () => {
+  // 症状一：菜单里只有档位名，用户仍不知道这个控件属于哪个插件、在控制什么。
+  const { control } = await renderModeControl({}, 'full')
+  assert.equal(control.labelItems.length, 1, '菜单顶部必须有一条 label 说明')
+  assert.equal(control.labelItems[0].text, 'mode.about', '顶部说明取自 mode.about 字典')
+  assert.ok(control.labelItems[0].id, 'label 条目必须带 id（P.Menu 用作 key）')
+
+  // 症状二：触发器箭头点击后不朝上，和宿主交互不一致。
+  // 修复用官方 primitives 同款做法：按 open 切换 Up/Down 图标（inline transform 不生效）。
+  const { readFile } = await import('node:fs/promises')
+  const artifact = await readFile(new URL('../lib/client.js', import.meta.url), 'utf8')
+  assert.match(artifact, /open \? P\.IconChevronUpOutlineRegular : P\.IconChevronDownOutlineRegular/,
+    '展开时 chevron 必须切换为官方 Up 图标')
+
+  // 文案：mode.about 两册齐备且非占位
+  const zh = JSON.parse(await readFile(new URL('../locale/zh.json', import.meta.url), 'utf8'))
+  const en = JSON.parse(await readFile(new URL('../locale/en.json', import.meta.url), 'utf8'))
+  assert.ok(typeof zh['mode.about'] === 'string' && zh['mode.about'].length > 10, 'zh 缺 mode.about')
+  assert.ok(typeof en['mode.about'] === 'string' && en['mode.about'].length > 10, 'en 缺 mode.about')
+})
+
+test('C15 输入框工具栏等级控件: 已配置时显示配置值，且不受 effective 影响', async () => {
   const { control } = await renderModeControl({ defaultMode: 'lite' }, 'ultra')
   assert.equal(control.value, 'lite', '显示的是补丁里配置的档，不是运行时推导档')
-  assert.deepEqual(control.options.map((o) => o.value), ['off', 'lite', 'full', 'ultra'],
-    '已配置时退回四段，位置与未配置态的前四段一致')
+  assert.deepEqual(control.options.map((o) => o.value), ['off', 'lite', 'full', 'ultra'])
 })
 
 test('C17 描述语言控件: 「跟随宿主」段在已配置态同样常驻（三段恒定）', async () => {
@@ -1637,14 +1723,14 @@ test('C17 描述语言控件: 「跟随宿主」段在已配置态同样常驻�
     [{ skillDescriptionLang: 'en' }, 'en', '显式英文'],
   ]
   for (const [config, expected, label] of cases) {
-    const { control } = await renderModeControl(config, 'full', 'ponytail-desc-lang')
+    const { control } = await renderModeControl(config, 'full', 'ponytail-desc-lang', 'panel')
     assert.deepEqual(control.options.map((o) => o.value), ['zh', 'en', 'auto'],
       label + '：语言控件必须恒为三段，「跟随宿主」常驻末尾')
     assert.equal(control.value, expected, label + '：选中值只反映配置态')
   }
 })
 
-test('C15 未配置提示: 面板渲染「补丁未配置」提示行，已配置时不渲染', async () => {
+test('C15 输入框工具栏控件: 不渲染「补丁未配置」提示行，未配置时直接显示生效档', async () => {
   // 面板把提示行渲染成 <p>{t(key)}</p>，children 是长度 1 的数组；先把字符串叶子收集出来
   const collect = (node, out) => {
     if (typeof node === 'string') { out.push(node); return }
@@ -1654,11 +1740,9 @@ test('C15 未配置提示: 面板渲染「补丁未配置」提示行，已配�
   }
   const texts = []
   await renderModeControl({}, 'full').then(({ tree }) => collect(tree, texts))
-  assert.ok(texts.some((s) => s.includes('mode.unsetHint') || s.includes('补丁未配置')),
-    '未配置时必须提示 Profile 补丁未配置（当前 t() 桩返回 key 名，可据此定位）')
-  const configuredTexts = []
-  await renderModeControl({ defaultMode: 'lite' }, 'lite').then(({ tree }) => collect(tree, configuredTexts))
-  assert.ok(!configuredTexts.includes('mode.unsetHint'), '已配置时不得再显示未配置提示')
+  assert.ok(!texts.some((s) => s.includes('mode.unsetHint')), '常驻控件不显示「补丁未配置」提示')
+  const { control } = await renderModeControl({}, 'full')
+  assert.equal(control.value, 'full', '未配置时直接显示运行时生效档')
 })
 
 /**
@@ -2129,6 +2213,23 @@ test('C27 TurnCoordinator深模块: handlePreStep 端到端拦截、变动检测
     async () => ({ kind: 'cancel', reason: 'user cancelled' })
   )
   assert.equal(stepCancel.kind, 'cancel')
+})
+
+test('C27 关闭态零注入: 切到 off 不产生任何 updateMsg（连 OFF 提醒也不进上下文）', async () => {
+  const state = createPonytailState({ storage: createMemoryStorage('full') })
+  state.set('full')
+  const coordinator = createTurnCoordinator({
+    state,
+    skillDir,
+    logger: { info: () => {}, warn: () => {}, debug: () => {} },
+  })
+  const target = { session: { id: 'off-zero-injection' } }
+  const step = await coordinator.handlePreStep(
+    { messages: [{ content: '/ponytail off' }], agent: target },
+    async () => ({ kind: 'enter', messages: [{ role: 'user', content: 'hello' }] })
+  )
+  assert.equal(step.messages.length, 1, 'off 轮次不得追加任何提醒消息')
+  assert.equal(state.getSession('off-zero-injection').effectiveMode, null)
 })
 
 test('C28 TurnCoordinator深模块: handleSessionEvent 兜底通道正确分发外部直接投递消息', () => {

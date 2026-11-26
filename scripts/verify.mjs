@@ -134,14 +134,15 @@ for (const f of (await readdir(srcDir)).filter(f => f.endsWith('.ts'))) {
 if (badTool) { console.error(`[verify] FAIL: found tool registration (must not register tools): ${badTool}`); ok = false }
 else console.log('[verify] ✓ no tool registration')
 
-// UI 落点门禁：本插件只在「插件卡片详情」提供配置面板（plugins.bundle.config，key 为包名）。
+// UI 落点门禁：两个落点——插件卡片详情的配置面板（plugins.bundle.config，key 为包名）
+// 与输入框工具栏紧贴「已免审批」右侧的常驻等级控件（conversation.input.left，独立 id）。
 // 2026-10-04 实测确认：宿主 listBundles 的 name 即包名，卡片详情页按 entryKey 匹配即可命中。
 // 禁止再往 settings.section / sidebar.footer.action / shell.overlay / plugins.item 等位置加落点——
 // 那些会让同一个面板在设置窗口、侧边栏、插件页重复出现，属用户明确拒绝的 UI 污染。
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const clientSrc = await readFile(join(rootDir, 'scripts', 'build-client.mjs'), 'utf8')
 const slotCalls = [...clientSrc.matchAll(/ctx\.slots\.inject\("([^"]+)"/g)].map((m) => m[1])
-const allowed = ['plugins.bundle.config']
+const allowed = ['plugins.bundle.config', 'conversation.input.left']
 const extra = slotCalls.filter((s) => !allowed.includes(s))
 // 插槽 key 必须等于发布包名。双包名同源发布后包名不再是字面量，
 // 判据改为「要么是未插值的字面量包名，要么是构建期注入的 PACKAGE_NAME」，
@@ -154,8 +155,11 @@ if (extra.length > 0) {
 } else if (!keyByLiteral && !keyByInterpolation) {
   console.error('[verify] FAIL: plugins.bundle.config 未以包名为 key 注册')
   ok = false
+} else if (!clientSrc.includes('id: "ponytail-mode"')) {
+  console.error('[verify] FAIL: conversation.input.left 未使用独立 id 注册（会覆盖宿主条目）')
+  ok = false
 } else {
-  console.log('[verify] ✓ client registers exactly one UI slot: plugins.bundle.config (key = 包名)')
+  console.log('[verify] ✓ client registers two UI slots: plugins.bundle.config (key = 包名) + conversation.input.left (id = ponytail-mode)')
 }
 // 客户端 i18n 接入反向断言：面板文案必须经 ctx.locale 双语字典（C6），
 // 产物构建脚本不得回退到硬编码中文文案（t( 调用之外无中文字符串字面量，字典 JSON 除外）。

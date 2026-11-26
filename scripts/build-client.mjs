@@ -227,10 +227,6 @@ const content = `window.__ModuleLoader__.load({
     };
     exports.CardController = CardController;
 
-    function modeOptions(configured) {
-      return CardController.getModeOptions(configured);
-    }
-
     // 技能 id 列表是构建期常量；描述与语言来自 remote 快照（与模型目录同源）。
     const SKILL_IDS = ${JSON.stringify(SKILL_IDS_BUILD)};
 
@@ -386,6 +382,113 @@ const content = `window.__ModuleLoader__.load({
       return store;
     }
 
+    /**
+     * 输入框工具栏里的常驻等级控件：紧贴「已免审批」右侧（conversation.input.left，
+     * 宿主把它渲染在 conversation.input.permission 的 modes 组之后）。
+     * 结构与交互逐项对齐宿主 PermissionSelect（dsh-client-ui-permission-presets）：
+     * 裸 button + 14px 图标 + 文字 + chevron，chevron 在展开时旋转 180°；
+     * 菜单用官方 P.Menu，顶部一行 label 说明这个插件是干什么的，每项一行名称 + 一行说明。
+     * 写入仍走同一份 face（configForms → defaultMode）。
+     */
+    function PonytailModeControl(props) {
+      const snapshot = props.usePonytailConfig(function (s) { return s; });
+      const remoteSnapshot = props.usePonytailSnapshot(function (s) { return s; });
+      const [busy, setBusy] = React.useState(false);
+      const [open, setOpen] = React.useState(false);
+      const [hover, setHover] = React.useState(false);
+      const [focus, setFocus] = React.useState(false);
+      const remote = remoteSnapshot.value;
+      const writable = snapshot.writable === true && snapshot.status === "ready";
+      const config = snapshot.value || {};
+      const defaultMode = typeof config.defaultMode === "string" ? config.defaultMode : null;
+      const levelLocked = CardController.isLevelLocked(remote ? remote.priority : null);
+
+      const setMode = React.useCallback(function (mode) {
+        setBusy(true);
+        props.mutate(CardController.buildSetModeOps(mode), snapshot.revision).then(function (landed) {
+          setBusy(false);
+          if (landed && props.reloadRemote) props.reloadRemote();
+        }).catch(function () {
+          setBusy(false);
+        });
+      }, [props.mutate, snapshot.revision]);
+
+      const running = remote && remote.priority && typeof remote.priority.effective === "string"
+        ? remote.priority.effective : "full";
+      const current = defaultMode || running;
+      const currentLabel = t("mode." + current);
+      const currentDesc = t("mode.desc." + current);
+      // 顶部说明用 P.Menu 自带的 label 条目（11px 灰字，与官方分组标题同款），
+      // 让用户在展开菜单的第一眼就知道这是 ponytail、这些档位在控制什么。
+      // 每项两行：档位名 + 一句人话说明。.itemLabel 默认 nowrap/ellipsis，
+      // 子元素显式 whiteSpace:normal 才能换行；.item 是 min-height 自适应撑高。
+      const items = [{ type: "label", id: "ponytail-about", text: t("mode.about") }].concat(
+        CardController.getModeOptions(true).map(function (option) {
+          return {
+            id: option.value,
+            label: e(
+              "span",
+              { style: { display: "flex", flexDirection: "column", gap: "2px", whiteSpace: "normal", lineHeight: "16px" } },
+              e("span", null, option.label),
+              e("span", { style: { fontSize: "12px", fontWeight: "400", color: "var(--dsw-alias-label-tertiary)" } },
+                t("mode.desc." + option.value))
+            ),
+          };
+        })
+      );
+      const disabled = busy || !writable || levelLocked;
+
+      return e(P.Menu, {
+        open: open,
+        items: items,
+        selectedId: current,
+        side: "top",
+        portal: true,
+        onClose: function () { setOpen(false); },
+        onSelect: function (id) {
+          setOpen(false);
+          if (id !== current && !disabled) setMode(id);
+        },
+        anchor: e(
+          "button",
+          {
+            type: "button",
+            id: "ponytail-mode",
+            title: currentDesc,
+            "aria-label": t("mode.title") + ": " + currentLabel,
+            "aria-haspopup": "menu",
+            "aria-expanded": open,
+            disabled: disabled,
+            onClick: function () { setOpen(!open); },
+            onMouseEnter: function () { setHover(true); },
+            onMouseLeave: function () { setHover(false); },
+            onFocus: function () { setFocus(true); },
+            onBlur: function () { setFocus(false); },
+            style: {
+              display: "inline-flex", alignItems: "center", gap: "4px",
+              height: "28px", padding: "0 4px 0 8px", maxWidth: "220px",
+              border: "none", borderRadius: "var(--dsw-radius-sm)", outline: "none",
+              background: hover && !disabled ? "var(--dsw-alias-interactive-bg-hover)" : "transparent",
+              boxShadow: focus ? "0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary))" : "none",
+              color: disabled ? "var(--dsw-alias-label-dimmed)" : "var(--dsw-alias-label-secondary)",
+              cursor: disabled ? "default" : "pointer",
+              fontSize: "13px", fontWeight: "500", lineHeight: "20px",
+            },
+          },
+          e("span", { "aria-hidden": true, style: { flex: "none", display: "inline-flex" } },
+            e(P.IconGaugeOutlineRegular, { style: { width: "14px", height: "14px" } })),
+          e("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, currentLabel),
+          // 箭头朝上/朝下用官方 Up/Down 图标切换（primitives 自身即如此），
+          // 不用 inline transform——后者在本插件的 anchor 上不生效。
+          e("span", {
+            "aria-hidden": true,
+            style: { flex: "none", display: "inline-flex", color: "var(--dsw-alias-label-caption)" },
+          }, e(open ? P.IconChevronUpOutlineRegular : P.IconChevronDownOutlineRegular,
+            { style: { width: "14px", height: "14px" } }))
+        ),
+      });
+    }
+
     function PonytailConfigPanel(props) {
       // 官方配置表单的快照：status / value / base / user / revision / writable
       // （dsh-client-ui-settings 的 ConfigFormController，lib/client.js:1117-1131）。
@@ -422,10 +525,6 @@ const content = `window.__ModuleLoader__.load({
         });
       }, [props.mutate, snapshot.revision]);
 
-      const setMode = React.useCallback(function (mode) {
-        applyOps(CardController.buildSetModeOps(mode), t("toast.modeChanged", { name: mode }));
-      }, [applyOps]);
-
       // 技能开关：disabledSkills 是覆盖式数组，每次写入都带上「目标技能的最终启用态」
       const disabled = snapshot.value && Array.isArray(snapshot.value.disabledSkills)
         ? snapshot.value.disabledSkills
@@ -440,9 +539,6 @@ const content = `window.__ModuleLoader__.load({
       }, [applyOps]);
 
       const config = snapshot.value || {};
-      const defaultMode = typeof config.defaultMode === "string" ? config.defaultMode : null;
-      const modeConfigured = defaultMode !== null;
-      const levelLocked = CardController.isLevelLocked(remote ? remote.priority : null);
 
       // 描述语言：三态（src/ponytail.ts 已去 Schema 默认值）。快照里读得到字段 = 显式配置
       // （zh/en，锁定）；读不到 = 未配置（跟随宿主）。
@@ -469,33 +565,6 @@ const content = `window.__ModuleLoader__.load({
         e("h3", { style: { fontSize: "15px", fontWeight: "600", margin: "0", color: "var(--dsw-alias-label-primary)" } },
           t("panel.title")),
         e(PrioritySection, { priority: remote ? remote.priority : null }),
-        e(
-          "div",
-          { style: L.section },
-          e("h4", { style: L.title }, t("mode.title")),
-          e("p", { style: L.hint }, t("mode.hint")),
-          e(P.SegmentedControl, {
-            id: "ponytail-mode",
-            label: t("mode.title"),
-            // 控件只显示配置值，绝不回退到 priority.effective：那是运行时推导档
-            // （env / 补丁 / 兜底合并的结果），回退会让刚安装的用户看到「标准」被高亮，
-            // 像亲手选过一样。未配置就如实显示「未设置」段。
-            // 「当前生效」由上方优先级链表独占呈现，这里不重复。
-            value: modeConfigured ? defaultMode : "unset",
-            options: modeOptions(modeConfigured),
-            disabled: busy || !writable || levelLocked,
-            onChange: setMode,
-          }),
-          !modeConfigured
-            ? e("p", { style: L.hint }, t("mode.unsetHint"))
-            : null,
-          levelLocked
-            ? e("p", { style: Object.assign({}, L.hint, { color: "var(--dsw-alias-state-warn-primary)" }) }, t("mode.lockedHint"))
-            : null,
-          !writable && snapshot.status === "ready"
-            ? e("p", { style: Object.assign({}, L.hint, { color: "var(--dsw-alias-state-warn-primary)" }) }, t("state.readOnly"))
-            : null
-        ),
         e(
           "div",
           { style: L.section },
@@ -622,14 +691,21 @@ const content = `window.__ModuleLoader__.load({
 
       ctx.effect(function () {
         return ctx.configForms.whileServed(["ponytail"], function () {
-          return ctx.slots.inject("plugins.bundle.config", function () {
+          var disposeConfig = ctx.slots.inject("plugins.bundle.config", function () {
             return ctx.slots.register(
               { name: "plugins.bundle.config", key: "${PACKAGE_NAME}", locale: NS, inject: face },
               PonytailConfigPanel
             );
           });
+          var disposeMode = ctx.slots.inject("conversation.input.left", function () {
+            return ctx.slots.register(
+              { name: "conversation.input.left", id: "ponytail-mode", locale: NS, inject: face },
+              PonytailModeControl
+            );
+          });
+          return function () { disposeMode(); disposeConfig(); };
         });
-      }, "ponytail: config card");
+      }, "ponytail: config card + composer mode control");
     }
 
     exports.apply = apply;

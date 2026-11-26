@@ -74,9 +74,11 @@ Model catalog views and configuration forms share the exact same description str
 
 ## Configuration Panel
 
-The card detail view provides an embedded settings panel: intensity level control, independent toggle switches for all 6 skills, a one-click reset button, and a 3-tier priority diagnostic chain displaying environment variables, profile patches, and built-in fallbacks with their active hit states.
+The card detail view provides an embedded settings panel: independent toggle switches for all 6 skills, a description-language switch, a one-click reset button, and a 3-tier priority diagnostic chain displaying environment variables, profile patches, and built-in fallbacks with their active hit states.
 
-The level segmented control reflects only the actual persisted configuration. When `defaultMode` is not configured in the patch, the control highlights the appended `unset` segment. The currently active runtime level is displayed distinctly in the diagnostic header text.
+The intensity level selector now lives in the composer tool row immediately right of the permission picker, as a dropdown built from the same official `Menu` component. Every level carries a one-line description inside the menu, and the trigger's `title` explains the current level. Selecting `Off` injects no ladder prompt into the context at all. The trade-off: the off↔on boundary costs one KV Cache miss (ADR-0012 no longer holds for `off`); switching between non-off levels still keeps the prefix byte-identical.
+
+The control shows the patch's `defaultMode`; when the patch has none it shows the level actually in effect, with no separate "unset" row.
 
 Configuration reads and writes use two official DSH channels:
 
