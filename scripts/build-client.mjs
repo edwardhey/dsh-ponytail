@@ -106,30 +106,6 @@ const content = `window.__ModuleLoader__.load({
         margin: 0,
         lineHeight: 1.5,
       },
-      chainRow: {
-        display: "flex",
-        alignItems: "center",
-        gap: "10px",
-        padding: "8px 10px",
-        borderRadius: "var(--dsw-radius-sm, 6px)",
-        backgroundColor: "var(--dsw-alias-bg-layer-1)",
-      },
-      chainMain: {
-        display: "flex",
-        flexDirection: "column",
-        gap: "2px",
-        minWidth: 0,
-        flex: 1,
-      },
-      chainName: {
-        fontSize: "13px",
-        color: "var(--dsw-alias-label-primary)",
-      },
-      chainLoc: {
-        fontSize: "11px",
-        color: "var(--dsw-alias-label-tertiary)",
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-      },
       row: {
         display: "flex",
         alignItems: "center",
@@ -171,29 +147,14 @@ const content = `window.__ModuleLoader__.load({
      * 无 DOM 依赖，可在纯 Node 环境下脱机单测（The interface is the test surface）。
      */
     var CardController = {
-      getModeOptions: function (configured, tFn) {
+      getModeOptions: function (tFn) {
         var tr = tFn || t;
-        var options = [
+        return [
           { value: "off", label: tr("mode.off") },
           { value: "lite", label: tr("mode.lite") },
           { value: "full", label: tr("mode.full") },
           { value: "ultra", label: tr("mode.ultra") },
         ];
-        if (!configured) options.push({ value: "unset", label: tr("mode.unset") });
-        return options;
-      },
-      getChainRowState: function (source, tFn) {
-        var tr = tFn || t;
-        if (source.problem) {
-          return { dot: "error", tone: "danger", text: tr("problem." + source.level) };
-        }
-        if (source.hit) {
-          return { dot: "done", tone: "success", text: tr("chain.hit") };
-        }
-        if (source.shadowed) {
-          return { dot: "warning", tone: "warning", text: tr("chain.shadowed") };
-        }
-        return { dot: "idle", tone: "quiet", text: tr("chain.unset") };
       },
       isLevelLocked: function (priorityReport) {
         if (!priorityReport || !Array.isArray(priorityReport.chain)) return false;
@@ -229,57 +190,6 @@ const content = `window.__ModuleLoader__.load({
 
     // 技能 id 列表是构建期常量；描述与语言来自 remote 快照（与模型目录同源）。
     const SKILL_IDS = ${JSON.stringify(SKILL_IDS_BUILD)};
-
-    function chainRowState(source) {
-      return CardController.getChainRowState(source);
-    }
-
-    function ChainRow(props) {
-      const source = props.source;
-      const visual = chainRowState(source);
-      return e(
-        "div",
-        { style: L.chainRow },
-        e(P.StateDot, { state: visual.dot, size: 10, appearance: "dot" }),
-        e(
-          "div",
-          { style: L.chainMain },
-          e("span", { style: L.chainName }, t("level." + source.level)),
-          e("span", { style: L.chainLoc }, source.location + " = " + (source.value === null ? t("chain.valueUnset") : source.value))
-        ),
-        e(P.Tag, { tone: visual.tone }, visual.text)
-      );
-    }
-
-    function PrioritySection(props) {
-      const report = props.priority;
-      if (!report || !Array.isArray(report.chain) || report.chain.length === 0) {
-        return e(
-          "div",
-          { style: L.section },
-          e("h4", { style: L.title }, t("priority.title")),
-          e("p", { style: L.hint }, t("priority.unavailable"))
-        );
-      }
-      return e(
-        "div",
-        { style: L.section },
-        e("h4", { style: L.title }, t("priority.title")),
-        e(
-          "p",
-          { style: L.hint },
-          t("priority.intro"),
-          e("strong", { style: { color: "var(--dsw-alias-label-primary)" } }, report.effective)
-        ),
-        e(
-          "div",
-          { style: { display: "flex", flexDirection: "column", gap: "6px" } },
-          report.chain.map(function (source) {
-            return e(ChainRow, { key: source.level, source: source });
-          })
-        )
-      );
-    }
 
     /**
      * 只读快照的最小 store：{ status, value }，够 React 的 useSyncExternalStore 订阅。
@@ -423,7 +333,7 @@ const content = `window.__ModuleLoader__.load({
       // 每项两行：档位名 + 一句人话说明。.itemLabel 默认 nowrap/ellipsis，
       // 子元素显式 whiteSpace:normal 才能换行；.item 是 min-height 自适应撑高。
       const items = [{ type: "label", id: "ponytail-about", text: t("mode.about") }].concat(
-        CardController.getModeOptions(true).map(function (option) {
+        CardController.getModeOptions().map(function (option) {
           return {
             id: option.value,
             label: e(
@@ -454,7 +364,7 @@ const content = `window.__ModuleLoader__.load({
           {
             type: "button",
             id: "ponytail-mode",
-            title: currentDesc,
+            title: levelLocked ? t("mode.lockedHint") : currentDesc,
             "aria-label": t("mode.title") + ": " + currentLabel,
             "aria-haspopup": "menu",
             "aria-expanded": open,
@@ -564,7 +474,6 @@ const content = `window.__ModuleLoader__.load({
         { style: { display: "flex", flexDirection: "column", gap: "16px", maxWidth: "720px" } },
         e("h3", { style: { fontSize: "15px", fontWeight: "600", margin: "0", color: "var(--dsw-alias-label-primary)" } },
           t("panel.title")),
-        e(PrioritySection, { priority: remote ? remote.priority : null }),
         e(
           "div",
           { style: L.section },

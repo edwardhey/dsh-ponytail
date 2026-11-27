@@ -168,8 +168,8 @@ if (!buildScript.includes('ctx.locale.register(NS') || !/exports\.inject = \[[^\
   console.error('[verify] FAIL: 客户端必须接入 ctx.locale（register + bind）并注入 configForms')
   ok = false
 }
-if (!buildScript.includes('t("level." + source.level)')) {
-  console.error('[verify] FAIL: 诊断链 label 必须经字典按 level 覆盖（英文界面不可显示中文 label）')
+if (buildScript.includes('PrioritySection') || buildScript.includes('function ChainRow')) {
+  console.error('[verify] FAIL: 配置面板不得再渲染优先级诊断链（强度入口只保留输入框工具栏）')
   ok = false
 }
 console.log('[verify] ✓ client i18n via ctx.locale (bilingual panel)')

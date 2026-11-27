@@ -1679,6 +1679,7 @@ test('C15 等级控件: 每个档位都带一句说明，且说明文案两册�
   const en = JSON.parse(await readFile(new URL('../locale/en.json', import.meta.url), 'utf8'))
   for (const mode of ['off', 'lite', 'full', 'ultra']) {
     for (const [name, dict] of [['zh', zh], ['en', en]]) {
+      assert.equal(dict['mode.' + mode], mode, name + ' 的档位名称必须与 Ponytail 术语一致：' + mode)
       const text = dict['mode.desc.' + mode]
       assert.equal(typeof text, 'string', name + ' 缺 mode.desc.' + mode)
       assert.ok(text.length > 6, name + ' 的 mode.desc.' + mode + ' 不能是占位文案')
@@ -2357,27 +2358,18 @@ test('C32 双面客户端控制器深模块: CardController 纯 Node 脱机状�
   const { CardController } = loadedModule
   assert.ok(CardController, '客户端工厂应导出 CardController 领域控制器深模块')
 
-  // 1. 选项计算：未配置时末尾追加 unset，配置后为 4 项
-  const mockT = (k) => k
-  const unconfiguredOpts = CardController.getModeOptions(false, mockT)
-  assert.equal(unconfiguredOpts.length, 5)
-  assert.equal(unconfiguredOpts[4].value, 'unset', '未配置时末尾真实追加 unset 选项')
-  const configuredOpts = CardController.getModeOptions(true, mockT)
-  assert.equal(configuredOpts.length, 4, '已配置时仅保留 4 个合法档位')
+  // 1. 选项计算：只暴露 Ponytail 本体四档，菜单文案与术语一致
+  const mockT = (k) => k.replace(/^mode\./, '')
+  const configuredOpts = CardController.getModeOptions(mockT)
+  const toJson = (v) => JSON.parse(JSON.stringify(v))
+  assert.deepEqual(toJson(configuredOpts.map((o) => o.value)), ['off', 'lite', 'full', 'ultra'], '档位顺序与 Ponytail 术语一致')
+  assert.deepEqual(toJson(configuredOpts.map((o) => o.label)), ['off', 'lite', 'full', 'ultra'], '菜单 label 直接用档位名，不再另起中文学名')
 
-  // 2. 诊断灯状态映射
-  const hitVisual = CardController.getChainRowState({ hit: true, level: 'patch' }, mockT)
-  assert.equal(hitVisual.dot, 'done')
-  assert.equal(hitVisual.tone, 'success')
-  const shadowedVisual = CardController.getChainRowState({ shadowed: true, level: 'fallback' }, mockT)
-  assert.equal(shadowedVisual.dot, 'warning')
-
-  // 3. 环境变量锁定判断
+  // 2. 环境变量锁定判断
   assert.equal(CardController.isLevelLocked({ chain: [{ level: 'env', hit: true }] }), true, 'env 命中时判定为锁定')
   assert.equal(CardController.isLevelLocked({ chain: [{ level: 'fallback', hit: true }] }), false, 'fallback 命中时绝不锁定')
 
   // 4. 原子 ops 拍平（跨 vm 沙箱 Realm 统一经 JSON 结构断言）
-  const toJson = (v) => JSON.parse(JSON.stringify(v))
   assert.deepEqual(toJson(CardController.buildSetModeOps('ultra')), [{ op: 'set', path: ['defaultMode'], value: 'ultra' }])
   assert.deepEqual(toJson(CardController.buildToggleSkillOps(['a'], 'b', false)), [{ op: 'set', path: ['disabledSkills'], value: ['a', 'b'] }])
   assert.deepEqual(toJson(CardController.buildResetOps()), [
