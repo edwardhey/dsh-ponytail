@@ -1,6 +1,7 @@
 # 依赖与打包临时产物（注意：lib/ 已提交到 Git，保证 GitHub 直装无需现场构建）
 node_modules/
 dist/
+dist-packages/
 build/
 *.tgz
 *.tar.gz
