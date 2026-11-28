@@ -3,6 +3,8 @@
 - **状态 (Status)**: 已采纳 (Accepted)
 - **日期 (Date)**: 2026-10-06
 
+> 2026-11-28 补充：当前 fork 的 CHANGELOG 只保留当前版本，不再承载上游参考快照或历史版本清单；本 ADR 中关于 CHANGELOG 旧落点的描述仅作历史决策记录。
+
 ## 背景与上下文 (Context)
 
 [ADR-0008](0008-independent-local-versioning.md) 定下「本地版本独立于上游参考版本」，并在同一份

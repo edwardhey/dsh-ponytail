@@ -38,7 +38,7 @@
 ### 正面收益
 - **消减重复样板代码**：消减 ~60 行重复手写的括号计数与语法修复逻辑，实现单一自愈内核；
 - **全仓容灾对齐**：会话状态文件 `session-states.json` 与配置文件 `config.json` 共享同等水准的崩溃安全原子替换、语法自愈与留样备份能力；
-- **测试表面深化**：新增 C35 行为测试用例覆盖 `resolveSessionId` 4 大通道分支；在 C33/C34 中锁死原型安全（`Object.getPrototypeOf === null`）与留样备份断言，全套行为测试扩充至 113 项，五道门禁全部绿灯。
+- **测试表面深化**：新增 C35 行为测试用例覆盖 `resolveSessionId` 4 大通道分支；在 C33/C34 中锁死原型安全（`Object.getPrototypeOf === null`）与留样备份断言，全套行为测试与五道门禁全部通过。
 
 ### 兼容性
 - 现有 `ponytail-commands.ts` 对 `resolveSessionId` 的导出保持完全重导出，宿主入口与已有测试无感平滑兼容。

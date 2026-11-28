@@ -7,10 +7,10 @@ const pkg = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
 const read = (file) => readFile(resolve(root, file), 'utf8')
 const failures = []
 
-// 本地版本号只由 package.json 决定，门禁只校验它的形状，不在文档里比对具体版本号（ADR-0010）
+// 本地版本号只由 package.json 决定；README 不承载具体版本，CHANGELOG 只保留当前版本。
 if (!/^\d+\.\d+\.\d+$/.test(pkg.version)) failures.push('package.json.version 必须是本地标准 SemVer')
 
-// README 不承载版本对照（ADR-0010）：版本号散落在多处必然漂移，npm 页面也不需要核验日期。
+// README 不承载版本对照（ADR-0010）：版本号散落在多处必然漂移。
 // 这里锁两件事：README 仍说出「独立维护 / maintained independently」定性策略，且指向上游仓库。
 const readme = await read('README.md')
 const readmeZh = await read('README.zh-CN.md').catch(() => '')
@@ -27,7 +27,14 @@ if (!readme.includes(githubInstallSource) || !readmeZh.includes(githubInstallSou
 if (readme.includes('bump:dsh')) failures.push('README 仍包含已废弃的 bump:dsh')
 
 const changelog = await read('CHANGELOG.md')
-if (!changelog.includes('## [' + pkg.version + ']')) failures.push('CHANGELOG 缺少 ' + pkg.version + ' 段')
+const changelogVersions = [...changelog.matchAll(/^## \[(\d+\.\d+\.\d+)\]/gm)].map((match) => match[1])
+if (changelogVersions.length !== 1 || changelogVersions[0] !== pkg.version) {
+  failures.push(`CHANGELOG 只能保留当前版本 ${pkg.version}，实际为：${changelogVersions.join(', ') || '无'}`)
+}
+const changelogLinks = [...changelog.matchAll(/^\[(\d+\.\d+\.\d+)\]:/gm)].map((match) => match[1])
+if (changelogLinks.some((version) => version !== pkg.version)) {
+  failures.push('CHANGELOG 仍包含旧版本链接')
+}
 
 const publish = await read('.github/workflows/publish.yml')
 if (publish.includes('Behavior tests (61 cases)')) failures.push('publish workflow 写死旧测试数量')
