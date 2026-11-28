@@ -464,7 +464,10 @@ const content = `window.__ModuleLoader__.load({
             onClick: function () { setOpen(!open); },
             onMouseEnter: function () { setHover(true); },
             onMouseLeave: function () { setHover(false); },
-            onFocus: function () { setFocus(true); },
+            // 鼠标点击也会 focus；只有键盘焦点才显示蓝环，和宿主 :focus-visible 一致。
+            onFocus: function (event) { setFocus(event.currentTarget.matches(":focus-visible")); },
+            onPointerDown: function () { setFocus(false); },
+            onKeyDown: function () { setFocus(true); },
             onBlur: function () { setFocus(false); },
             style: {
               display: "inline-flex", alignItems: "center", gap: "4px",

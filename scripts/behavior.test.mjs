@@ -1721,6 +1721,17 @@ test('C15 等级控件: 菜单顶部有插件说明，chevron 展开时旋转', 
   assert.ok(typeof en['mode.about'] === 'string' && en['mode.about'].length > 10, 'en 缺 mode.about')
 })
 
+test('C15 等级控件: 鼠标点击不保留焦点环，键盘操作仍显示', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const artifact = await readFile(new URL('../lib/client.js', import.meta.url), 'utf8')
+  assert.match(artifact, /onFocus: function \(event\) \{ setFocus\(event\.currentTarget\.matches\(":focus-visible"\)\); \}/,
+    '普通 focus 不等于键盘焦点，必须按 :focus-visible 决定是否显示蓝环')
+  assert.match(artifact, /onPointerDown: function \(\) \{ setFocus\(false\); \}/,
+    '鼠标点击时立即清除蓝环')
+  assert.match(artifact, /onKeyDown: function \(\) \{ setFocus\(true\); \}/,
+    '键盘操作仍需保留可访问性焦点提示')
+})
+
 test('C15 输入框工具栏等级控件: 显示当前会话生效档，不受全局默认配置影响', async () => {
   const { control } = await renderModeControl({ defaultMode: 'lite' }, 'ultra')
   assert.equal(control.value, 'ultra', '显示会话级 effectiveMode，而不是全局 defaultMode')
