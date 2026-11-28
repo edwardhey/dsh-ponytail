@@ -367,6 +367,12 @@ export function apply(ctx: Context, config: Config = {} as Config): void {
           skills: readSkillMeta(skillLang),
         }
       },
+      sessionState: (sessionId: string) => ({
+        mode: state.getSession(sessionId).effectiveMode ?? 'off',
+      }),
+      setSessionMode: (sessionId: string, mode: string) => {
+        state.setSessionMode(sessionId, mode)
+      },
     })
   } else {
     ctx.logger.debug('[ponytail] 宿主无 ctx.plugin，远程快照通道未挂载（优先级面板将降级）')

@@ -56,8 +56,16 @@ export interface PonytailRemoteSnapshot {
   skills: SkillMeta[]
 }
 
+/** 单个会话的等级状态：工具栏控件按会话读取，不与全局默认混淆。 */
+export interface PonytailSessionState {
+  /** 该会话当前生效等级（'off' 表示关闭）。 */
+  mode: string
+}
+
 export interface PonytailRemoteDeps {
   snapshot(): PonytailRemoteSnapshot
+  sessionState(sessionId: string): PonytailSessionState
+  setSessionMode(sessionId: string, mode: string): void
 }
 
 /**
@@ -80,5 +88,18 @@ export class PonytailRemote extends TypertRemoteService {
   @Remote('snapshot')
   snapshot(): PonytailRemoteSnapshot {
     return this.deps.snapshot()
+  }
+
+  /** 按会话读取等级：工具栏控件依赖它显示当前会话真值，而非全局默认。 */
+  @Remote('sessionState')
+  sessionState(sessionId: string): PonytailSessionState {
+    return this.deps.sessionState(sessionId)
+  }
+
+  /** 按会话写入等级：与 `/ponytail <档>` 同一状态机（含 explicitlySet 保护）。 */
+  @Remote('setSessionMode')
+  setSessionMode(sessionId: string, mode: string): boolean {
+    this.deps.setSessionMode(sessionId, mode)
+    return true
   }
 }

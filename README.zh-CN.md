@@ -78,14 +78,15 @@ stop ponytail        同 off，整句匹配
 
 运行强度等级已从配置面板迁到聊天输入框工具栏：紧贴「已免审批」右侧，与权限选择器同款的下拉控件，随时可切。每个档位在菜单里都带一句说明，触发器 `title` 也显示当前档的含义。选中"关闭"时上下文完全不注入梯子提示词。代价是 off↔非 off 边界会失效一次 KV Cache（ADR-0012 对 off 档不再成立），非 off 档位之间切换仍保持前缀恒定。
 
-工具栏控件显示的是补丁里的 `defaultMode`；补丁没写时直接显示当前真正生效的档，不再有单独的「未设置」段。
+工具栏控件是**会话级**的：显示当前会话的 `effectiveMode`，切换只作用于当前会话，不影响其他会话，也不改动全局默认。全局默认仍由配置面板维护，决定新会话的初始档位。
 
 配置的读取和写入走 DSH 的两条官方通道：
 
 | 通道 | 范围 | 落点 |
 |---|---|---|
 | `ctx.configForms.get('ponytail')` | 默认等级与禁用的技能，写入时自带 revision 冲突检测 | `profiles/<name>/cordis.patch.yml` |
-| `ctx.remote.ponytail.snapshot()` | 当前运行的等级与三级诊断链（只读） | In-memory RPC |
+| `ctx.remote.ponytail.snapshot()` | 全局运行等级与三级诊断链（只读，配置面板用） | In-memory RPC |
+| `ctx.remote.ponytail.sessionState(sessionId)` / `setSessionMode(sessionId, mode)` | 按会话读写等级，与 `/ponytail <档>` 共用状态机（工具栏控件用） | In-memory RPC |
 
 如果某个 profile 没有完整的 UI 服务组合（比如 headless、CLI 这类环境），配置会自动平稳回退到 `profiles/<name>/ponytail/config.json`，与最新的 DSH 纯净 profile 架构完全一致。
 

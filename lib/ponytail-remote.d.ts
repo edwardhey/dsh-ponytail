@@ -41,8 +41,15 @@ export interface PonytailRemoteSnapshot {
     /** 6 个技能元数据，描述已按 skillLang 取好 */
     skills: SkillMeta[];
 }
+/** 单个会话的等级状态：工具栏控件按会话读取，不与全局默认混淆。 */
+export interface PonytailSessionState {
+    /** 该会话当前生效等级（'off' 表示关闭）。 */
+    mode: string;
+}
 export interface PonytailRemoteDeps {
     snapshot(): PonytailRemoteSnapshot;
+    sessionState(sessionId: string): PonytailSessionState;
+    setSessionMode(sessionId: string, mode: string): void;
 }
 /**
  * 远程服务：只暴露 snapshot 一个只读端点。
@@ -57,5 +64,9 @@ export declare class PonytailRemote extends TypertRemoteService {
     private readonly deps;
     constructor(ctx: Context, deps: PonytailRemoteDeps);
     snapshot(): PonytailRemoteSnapshot;
+    /** 按会话读取等级：工具栏控件依赖它显示当前会话真值，而非全局默认。 */
+    sessionState(sessionId: string): PonytailSessionState;
+    /** 按会话写入等级：与 `/ponytail <档>` 同一状态机（含 explicitlySet 保护）。 */
+    setSessionMode(sessionId: string, mode: string): boolean;
 }
 //# sourceMappingURL=ponytail-remote.d.ts.map

@@ -1259,8 +1259,9 @@ test('C11 Remote 通道: 服务注册为 ponytailRemote 且命名空间为 ponyt
   const service = ctx.get('ponytailRemote')
   assert.ok(service, '必须提供 ponytailRemote 服务，否则浏览器侧 ctx.remote.ponytail 不存在')
   const marked = remoteMethods(service)
-  assert.equal(marked.length, 1, '必须恰好暴露一个端点')
-  assert.equal(marked[0].method, 'snapshot', '端点名必须是 snapshot（客户端按此调用）')
+  assert.equal(marked.length, 3, '必须暴露 snapshot + 两个会话级端点')
+  assert.deepEqual(marked.map((m) => m.method).sort(), ['sessionState', 'setSessionMode', 'snapshot'])
+  assert.equal(marked[0].method, 'snapshot', '快照端点名必须是 snapshot（客户端按此调用）')
 
   const binding = Reflect.get(service, 'typertRemote')
   assert.equal(binding.namespace, 'ponytail', '线缆命名空间必须是 ponytail（客户端挂成 ctx.remote.ponytail）')
@@ -1326,8 +1327,9 @@ test('C11 生产接线: apply 在具备 ctx.plugin 的宿主上挂载 ponytailRe
   const service = ctx.get('ponytailRemote')
   assert.ok(service, 'apply 必须挂上远程快照服务（否则浏览器侧优先级面板拿不到数据）')
   const marked = remoteMethods(service)
-  assert.equal(marked.length, 1)
-  assert.equal(marked[0].method, 'snapshot')
+  assert.equal(marked.length, 3)
+  assert.ok(marked.some((m) => m.method === 'sessionState'), '必须暴露会话级读取端点')
+  assert.ok(marked.some((m) => m.method === 'setSessionMode'), '必须暴露会话级写入端点')
   assert.equal(Reflect.get(service, 'typertRemote').namespace, 'ponytail')
 })
 
@@ -1582,16 +1584,22 @@ test('C13 锁定判定: 只有 env 命中才禁用等级，fallback 命中必须
   assert.ok(!/s\.level !== "fallback"/.test(codeOnly), '旧判定把 fallback 当压制源，提示文案在说谎')
 })
 
-test('C13 贡献声明: descriptors 只声明 snapshot 且走 strict codec', async () => {
+test('C13 贡献声明: descriptors 声明 snapshot 与两个会话级端点且走 strict codec', async () => {
   const { calls, options } = await loadClientWithStubs({
-    remoteNamespace: { snapshot: async () => ({ ok: true, value: { currentMode: 'lite', priority: { chain: [], effective: 'lite' } } }) },
+    remoteNamespace: {
+      snapshot: async () => ({ ok: true, value: { currentMode: 'lite', priority: { chain: [], effective: 'lite' } } }),
+      sessionState: async () => ({ ok: true, value: { mode: 'lite' } }),
+      setSessionMode: async () => ({ ok: true, value: true }),
+    },
   })
   const d = options.lastContribution.descriptors
-  assert.equal(d.length, 1, '只声明 snapshot 一个方法')
-  assert.equal(d[0].namespace, 'ponytail')
-  assert.equal(d[0].method, 'snapshot')
-  assert.equal(d[0].result.mode, 'strict', '网关 requireStrictCodec 只接受 strict（dsh-api-gateway/lib/client.js:2073）')
-  assert.deepEqual(d[0].parameters, [], 'snapshot 无参')
+  assert.equal(d.length, 3, 'snapshot + 会话读取 + 会话写入')
+  const byMethod = Object.fromEntries(d.map((x) => [x.method, x]))
+  assert.equal(byMethod.snapshot.namespace, 'ponytail')
+  assert.equal(byMethod.snapshot.result.mode, 'strict', '网关 requireStrictCodec 只接受 strict（dsh-api-gateway/lib/client.js:2073）')
+  assert.deepEqual(byMethod.snapshot.parameters, [], 'snapshot 无参')
+  assert.deepEqual(byMethod.sessionState.parameters.map((p) => p.name), ['sessionId'], '会话读取按 sessionId')
+  assert.deepEqual(byMethod.setSessionMode.parameters.map((p) => p.name), ['sessionId', 'mode'], '会话写入带 sessionId 与档位')
   assert.equal(calls.mount, 1)
 })
 test('C13 诊断降级: 部署没有 remote 服务时如实降级，不空转', async () => {
@@ -1614,15 +1622,20 @@ async function renderModeControl(value, effective, controlId, source) {
       snapshot: async () => ({
         ok: true,
         value: { currentMode: effective, priority: { chain: [], effective } },
-      })
+      }),
+      sessionState: async () => ({ ok: true, value: { mode: effective } }),
+      setSessionMode: async () => ({ ok: true, value: true }),
     },
   })
   const target = source === 'panel' ? registered : dockRegistered
-  const face = target.options.inject()
+  const face = target.options.inject('sess-1')
+  await new Promise((r) => setTimeout(r, 0)) // 等会话快照的异步 load 落定
   const tree = target.component({
     usePonytailConfig: (select) => select({ status: 'ready', value, base: {}, user: {}, revision: 1, writable: true }),
     usePonytailSnapshot: (select) => select(face.hooks.ponytailSnapshot.getSnapshot()),
+    usePonytailSession: (select) => select(face.hooks.ponytailSession.getSnapshot()),
     mutate: face.mutate,
+    select: face.select,
     reloadRemote: face.reloadRemote,
   })
   const find = (node) => {
@@ -1708,10 +1721,34 @@ test('C15 等级控件: 菜单顶部有插件说明，chevron 展开时旋转', 
   assert.ok(typeof en['mode.about'] === 'string' && en['mode.about'].length > 10, 'en 缺 mode.about')
 })
 
-test('C15 输入框工具栏等级控件: 已配置时显示配置值，且不受 effective 影响', async () => {
+test('C15 输入框工具栏等级控件: 显示当前会话生效档，不受全局默认配置影响', async () => {
   const { control } = await renderModeControl({ defaultMode: 'lite' }, 'ultra')
-  assert.equal(control.value, 'lite', '显示的是补丁里配置的档，不是运行时推导档')
+  assert.equal(control.value, 'ultra', '显示会话级 effectiveMode，而不是全局 defaultMode')
   assert.deepEqual(control.options.map((o) => o.value), ['off', 'lite', 'full', 'ultra'])
+})
+
+test('C15 等级控件按会话隔离: 不同 sessionId 读各自档位，写入只落在当前会话', async () => {
+  const written = []
+  const sessionModes = { 'sess-a': 'lite', 'sess-b': 'off' }
+  const { registered } = await loadClientWithStubs({
+    remoteNamespace: {
+      snapshot: async () => ({ ok: true, value: { currentMode: 'full', priority: { chain: [], effective: 'full' } } }),
+      sessionState: async (sessionId) => ({ ok: true, value: { mode: sessionModes[sessionId] ?? 'off' } }),
+      setSessionMode: async (sessionId, mode) => {
+        written.push([sessionId, mode])
+        sessionModes[sessionId] = mode
+        return { ok: true, value: true }
+      },
+    },
+  })
+  const faceA = registered.options.inject('sess-a')
+  const faceB = registered.options.inject('sess-b')
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(faceA.hooks.ponytailSession.getSnapshot().value.mode, 'lite', 'sess-a 读自己的档')
+  assert.equal(faceB.hooks.ponytailSession.getSnapshot().value.mode, 'off', 'sess-b 读自己的档')
+  await faceB.select('ultra')
+  assert.deepEqual(written, [['sess-b', 'ultra']], '写入必须带当前 sessionId，不得改全局或其他会话')
+  assert.equal(faceA.hooks.ponytailSession.getSnapshot().value.mode, 'lite', '另一会话不受影响')
 })
 
 test('C17 描述语言控件: 「跟随宿主」段在已配置态同样常驻（三段恒定）', async () => {
