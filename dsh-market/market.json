@@ -8,7 +8,7 @@
     "name": "edwardhey",
     "url": "https://github.com/edwardhey"
   },
-  "logo": "assets/icon.png",
+  "logo": "assets/icon-180.png",
   "summary": {
     "zh": "让 DSH 先质疑需求、复用现有实现、少写代码：四档模式、6 个专项技能、逐技能开关，零 tool 注册。",
     "en": "Make DSH challenge requirements, reuse first, and write less: four modes, six focused skills, per-skill toggles, and zero registered tools."
