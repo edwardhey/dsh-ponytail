@@ -2,35 +2,41 @@
 
 [English](./README.md) | [简体中文](./README.zh-CN.md)
 
-[![npm](https://img.shields.io/npm/v/@wenaixi%2Fdsh-ponytail?label=npm&color=CB3837)](https://www.npmjs.com/package/@wenaixi/dsh-ponytail)
+[![GitHub release](https://img.shields.io/github/v/release/edwardhey/dsh-ponytail?label=release&color=7c3aed)](https://github.com/edwardhey/dsh-ponytail/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-Plugin-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-5FA04E)](https://nodejs.org)
-[![pnpm](https://img.shields.io/badge/pnpm-%3E%3D11-F69220)](https://pnpm.io)
+[![pnpm](https://img.shields.io/badge/pnpm-%3E%3D11-F69200)](https://pnpm.io)
 
 <p align="center">
-  <img src="./assets/logo.png" alt="@wenaixi/dsh-ponytail" width="128" height="128"><br/>
+  <img src="./assets/logo.png" alt="@edwardhey/dsh-ponytail" width="128" height="128"><br/>
   <em>最好的代码就是你从未写过的代码。</em>
 </p>
 
-这是 [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) 的 DeepSeek Harness（DSH）移植版，由我们独立维护（ADR-0010）。它把七阶梯子直接写进系统提示词，附带 6 个专项技能，不注册任何 tool。
+这是 [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) 的 DeepSeek Harness（DSH）移植版，fork 自 [Wenaixi/dsh-ponytail](https://github.com/Wenaixi/dsh-ponytail)，由 edwardhey 独立维护（ADR-0010）。它把七阶梯子直接写进系统提示词，附带 6 个专项技能，不注册任何 tool。
+
+<p align="center">
+  <img src="./dsh-market/screenshots/01-ponytail-modes.png" alt="DSH 输入框中的 Ponytail 模式选择器：off、lite、full、ultra" width="960">
+</p>
 
 ## 它是什么
 
 为了对抗 LLM 的样板代码和过度设计，我们提倡删减而非添加，追求无聊而非巧妙，文件越少越好。写代码之前先问一句这需求是否真的需要存在（YAGNI），优先复用已有的函数和标准库，能一行解决就别写五十行。
 
-它还带一套**零缓存破坏架构**（ADR-0012）：会话的初始基线一旦确定就终身不变，运行中切换强度只靠在当前轮次末尾追加一条系统提醒生效，长对话里历史的 Prompt Cache / KV 缓存命中率始终保持在 100%。插件以纯净的 `dsh.bundle` 形式交付，不往你的家目录写任何垃圾文件，卸载时删得干干净净，改动通过 HMR 自动重载。
+它还带一套**零缓存破坏架构**（ADR-0012），适用于非 off 档位之间的切换：会话的初始基线一旦确定就终身不变，运行中切换强度只靠在当前轮次末尾追加一条系统提醒生效，长对话里历史的 Prompt Cache / KV 缓存命中率始终保持在 100%。off 边界是文档中说明的例外，会触发一次缓存重建。插件以纯净的 `dsh.bundle` 形式交付，不往你的家目录写任何垃圾文件，卸载时删得干干净净，改动通过 HMR 自动重载。
 
 ## 安装
 
 需要先装 DSH 运行时（`npm i -g @deepseek-ai/dsh`），Node 和 pnpm 的最低版本见上方徽章。下面的示例用 `web` 这个 profile，换成你自己的 profile 名即可。
 
+直接从 GitHub 安装，不需要 npm 账号，也不需要发布 npm 包。构建产物已经提交到仓库，因此安装时不需要额外批准构建脚本。
+
 ```bash
-# 安装（自动触发 HMR 热重载）
-dsh plugin --profile web add @wenaixi/dsh-ponytail
+# 安装 v1.0.0（自动触发 HMR 热重载）
+dsh plugin --profile web add "github:edwardhey/dsh-ponytail#v1.0.0"
 
 # 卸载
-dsh plugin --profile web remove @wenaixi/dsh-ponytail
+dsh plugin --profile web remove @edwardhey/dsh-ponytail
 
 # 检查合成后的配置树
 dsh --profile web --dump-config | grep -A2 ponytail
@@ -112,7 +118,7 @@ pnpm typecheck              # tsc --noEmit
 pnpm build                  # tsc 出 lib/，再由 scripts/build-client.mjs 生成 lib/client.js
 node scripts/verify.mjs     # 静态契约门禁：产物、技能、零 tool、落点、locale
 node scripts/docs-verify.mjs # 文档与版本一致性门禁
-node scripts/behavior.test.mjs  # 行为测试套件（113 项全通）
+node scripts/behavior.test.mjs  # 行为测试套件
 
 dsh --profile web --patch ./cordis.patch.yml --dump-config  # 验证补丁解析
 pnpm dsh web --patch ./cordis.patch.yml   # 热重载联调
@@ -124,6 +130,7 @@ MIT，全文见 [LICENSE](./LICENSE)。
 
 ## 致谢
 
-- 上游项目 [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)
+- 原始上游项目 [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)
+- Fork 来源 [Wenaixi/dsh-ponytail](https://github.com/Wenaixi/dsh-ponytail)
 - [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 提供的插件架构与运行底座
 - [dsh-plugin-dev](https://github.com/Wenaixi/dsh-plugin-dev) 提供的 DSH 插件开发范式与架构规范

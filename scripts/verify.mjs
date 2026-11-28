@@ -144,15 +144,13 @@ const clientSrc = await readFile(join(rootDir, 'scripts', 'build-client.mjs'), '
 const slotCalls = [...clientSrc.matchAll(/ctx\.slots\.inject\("([^"]+)"/g)].map((m) => m[1])
 const allowed = ['plugins.bundle.config', 'conversation.input.left']
 const extra = slotCalls.filter((s) => !allowed.includes(s))
-// 插槽 key 必须等于发布包名。双包名同源发布后包名不再是字面量，
-// 判据改为「要么是未插值的字面量包名，要么是构建期注入的 PACKAGE_NAME」，
-// 并额外确认脚本确实从 package.json 读取 name，防止出现自造常量。
-const keyByLiteral = clientSrc.includes('key: "@wenaixi/dsh-ponytail"')
+// 插槽 key 必须等于发布包名。包名只从 package.json 注入，禁止硬编码，
+// 否则 fork 改名时容易出现客户端 ID 与宿主安装名不一致。
 const keyByInterpolation = clientSrc.includes('key: "${PACKAGE_NAME}"') && /package\.json/.test(clientSrc)
 if (extra.length > 0) {
   console.error('[verify] FAIL: 出现多余 UI 落点 ' + extra.join(', ') + '（会让面板在多个位置重复出现）')
   ok = false
-} else if (!keyByLiteral && !keyByInterpolation) {
+} else if (!keyByInterpolation) {
   console.error('[verify] FAIL: plugins.bundle.config 未以包名为 key 注册')
   ok = false
 } else if (!clientSrc.includes('id: "ponytail-mode"')) {
@@ -275,10 +273,24 @@ if (!engineCheck.ok) {
   console.log('[verify] ✓ ' + engineCheck.message)
 }
 
-// 检查 cordis.patch.yml 引用包名而非绝对路径
+// 检查 cordis.patch.yml 与 lib/client.js 都引用当前 package.json.name，
+// 不能只匹配 dsh-ponytail 子串，否则 fork 改 scope 后仍可能通过。
 const patch = await readFile(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'cordis.patch.yml'), 'utf8')
-if (patch.includes('dsh-ponytail') && !patch.includes('/absolute')) console.log('[verify] ✓ cordis.patch.yml uses package name')
-else { console.error('[verify] cordis.patch.yml not referencing dsh-ponytail by package name'); ok = false }
+const patchData = parse(patch)
+const patchPluginNames = patchData.flatMap((row) => Array.isArray(row.insert) ? row.insert.map((item) => item.name) : [])
+if (patchPluginNames.includes(pkgData.name) && !patch.includes('/absolute')) console.log('[verify] ✓ cordis.patch.yml uses current package name')
+else { console.error(`[verify] cordis.patch.yml not referencing ${pkgData.name} by package name`); ok = false }
+
+if (
+  clientArtifact.includes(`id: "${pkgData.name}"`) &&
+  clientArtifact.includes(`package: "${pkgData.name}"`) &&
+  clientArtifact.includes(`key: "${pkgData.name}"`)
+) {
+  console.log('[verify] ✓ lib/client.js module id / RPC package / slot key match package.json.name')
+} else {
+  console.error('[verify] FAIL: lib/client.js 的模块 id、RPC package 或插槽 key 与 package.json.name 不一致')
+  ok = false
+}
 
 // 跨平台路径门禁（见 docs/adr/0005）：
 // 存储路径必须由 DSH 数据根解析得出，不得出现平台判断或平台特定路径字面量。

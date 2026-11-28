@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "displayName": {
+    "zh": "Ponytail 懒人模式",
+    "en": "Ponytail Lazy Senior Mode"
+  },
+  "developer": {
+    "name": "edwardhey",
+    "url": "https://github.com/edwardhey"
+  },
+  "logo": "assets/icon.png",
+  "summary": {
+    "zh": "让 DSH 先质疑需求、复用现有实现、少写代码：四档模式、6 个专项技能、逐技能开关，零 tool 注册。",
+    "en": "Make DSH challenge requirements, reuse first, and write less: four modes, six focused skills, per-skill toggles, and zero registered tools."
+  },
+  "description": {
+    "zh": "Ponytail 是 DietrichGebert/ponytail 的 DeepSeek Harness 移植版，由 edwardhey 独立维护。它把七阶梯子写进系统提示词，让模型先挑战需求、复用现有实现、优先标准库，并坚持删减而非添加。\n\n输入框工具栏提供 off、lite、full、ultra 四档模式：从完全关闭到 YAGNI 极端模式。另有 6 个专项技能，覆盖代码评审、全仓复杂度审计、技术债台账、缩减收益和速查；每个技能都可以独立开关，模型目录中的描述支持中英文切换。\n\n插件不注册任何 tool。非 off 档位之间切换时，历史系统提示词基线保持逐字节不变；off 与非 off 之间切换会触发一次缓存重建。安装后自动 HMR 重载，卸载不残留。",
+    "en": "Ponytail is a DeepSeek Harness port of DietrichGebert/ponytail, maintained independently by edwardhey. It injects the seven-rung ladder into the system prompt so the model challenges requirements first, reuses existing code, prefers standard libraries, and chooses deletion over addition.\n\nThe composer toolbar provides four modes: off, lite, full, and ultra, from no injection to the YAGNI extreme. Six focused skills cover code review, whole-repository complexity audits, technical-debt ledgers, reduction metrics, and quick help. Every skill can be toggled independently, and model-catalog descriptions can switch between Chinese and English.\n\nThe plugin registers no tools. Switching between non-off modes keeps the historical system-prompt baseline byte-identical; switching between off and a non-off mode triggers one cache rebuild. Installation hot-reloads automatically and uninstalls cleanly."
+  },
+  "homepage": "https://github.com/edwardhey/dsh-ponytail#readme",
+  "license": "MIT",
+  "screenshots": [
+    {
+      "url": "dsh-market/screenshots/01-ponytail-modes.png",
+      "caption": {
+        "zh": "在输入框工具栏随时切换 off、lite、full、ultra 四档 Ponytail 模式。",
+        "en": "Switch between off, lite, full, and ultra from the composer toolbar."
+      }
+    },
+    {
+      "url": "dsh-market/screenshots/02-ponytail-mode-menu.png",
+      "caption": {
+        "zh": "四档模式各自带一句说明，从完全关闭到 YAGNI 极端模式。",
+        "en": "Each mode includes a one-line explanation, from no injection to the YAGNI extreme."
+      }
+    }
+  ]
+}

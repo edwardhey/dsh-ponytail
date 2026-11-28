@@ -1336,7 +1336,9 @@ test('C11 生产接线: apply 在具备 ctx.plugin 的宿主上挂载 ponytailRe
 test('C12 客户端产物: apply 只经官方通道接线，不发任何 HTTP 请求', async () => {
   const { readFile } = await import('node:fs/promises')
   const { fileURLToPath } = await import('node:url')
-  const artifact = await readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'client.js'), 'utf8')
+  const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+  const artifact = await readFile(path.join(rootDir, 'lib', 'client.js'), 'utf8')
+  const pkg = JSON.parse(await readFile(path.join(rootDir, 'package.json'), 'utf8'))
 
   // 用最小 require 桩执行产物，验证接线而不只是匹配字符串。
   const calls = { locale: [], slots: [], configForms: [], http: [] }
@@ -1433,7 +1435,7 @@ test('C12 客户端产物: apply 只经官方通道接线，不发任何 HTTP �
     '必须经 whileServed(["ponytail"]) 跟随命名空间')
   assert.deepEqual(calls.slots.map((s) => s.name), ['plugins.bundle.config', 'conversation.input.left'],
     'UI 落点：配置卡片 + 输入框工具栏紧贴「已免审批」右侧的等级控件')
-  assert.deepEqual(calls.slots.map((s) => s.key).filter(Boolean), ['@wenaixi/dsh-ponytail'], '配置卡片插槽 key 为包名')
+  assert.deepEqual(calls.slots.map((s) => s.key).filter(Boolean), [pkg.name], '配置卡片插槽 key 为包名')
   assert.equal(calls.locale.length, 1, '必须注册一次双语字典')
 })
 
@@ -2633,5 +2635,54 @@ test('C36 宿主版本兼容性判定: engines.dsh 与 peerDependencies 覆盖 D
   assert.equal(peerProtocol, '>=0.2.2-rc.1')
   assert.equal(hostSatisfiesRange('0.2.2-rc.1', peerSkill), true)
   assert.equal(hostSatisfiesRange('0.2.2', peerSkill), true)
+})
+
+async function loadReleaseWorkflow() {
+  const { parse } = await import('yaml')
+  const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+  const workflow = parse(await readFileFsp(path.join(rootDir, '.github', 'workflows', 'publish.yml'), 'utf8'))
+  const pkg = JSON.parse(await readFileFsp(path.join(rootDir, 'package.json'), 'utf8'))
+  return { rootDir, workflow, pkg }
+}
+
+async function runReleaseTagStep(eventName, refName) {
+  const { spawnSync } = await import('node:child_process')
+  const { rootDir, workflow } = await loadReleaseWorkflow()
+  const step = workflow.jobs.release.steps.find((item) => item.id === 'tag')
+  assert.ok(step?.run, 'Release workflow 必须提供可执行的 tag 解析步骤')
+  const outputPath = path.join(await mkdtemp(path.join(tmpDsh, 'release-tag-')), 'github-output')
+  await writeFileFsp(outputPath, '')
+  const result = spawnSync('bash', ['-c', step.run], {
+    cwd: rootDir,
+    env: { ...process.env, EVENT_NAME: eventName, REF_NAME: refName, GITHUB_OUTPUT: outputPath },
+    encoding: 'utf8',
+  })
+  return { ...result, output: await readFileFsp(outputPath, 'utf8') }
+}
+
+test('C37 Release tag 解析: tag 推送使用触发 tag 且必须匹配 manifest 版本', async () => {
+  const { pkg } = await loadReleaseWorkflow()
+  const expectedTag = `v${pkg.version}`
+  const matched = await runReleaseTagStep('push', expectedTag)
+  assert.equal(matched.status, 0, matched.stderr)
+  assert.equal(matched.output, `name=${expectedTag}\n`)
+
+  const mismatched = await runReleaseTagStep('push', 'v999.0.0')
+  assert.notEqual(mismatched.status, 0, '错误版本 tag 必须让发布流程失败，不能静默发布 manifest 版本')
+  assert.equal(mismatched.output, '', '校验失败时不得输出可继续发布的 tag')
+})
+
+test('C37 Release tag 解析: 手动触发从 manifest 推导 tag', async () => {
+  const { pkg } = await loadReleaseWorkflow()
+  const result = await runReleaseTagStep('workflow_dispatch', 'main')
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.output, `name=v${pkg.version}\n`)
+})
+
+test('C37 Release 绑定: 新建 tag 必须指向已验证的触发提交', async () => {
+  const { workflow } = await loadReleaseWorkflow()
+  const releaseStep = workflow.jobs.release.steps.find((item) => item.uses?.startsWith('softprops/action-gh-release@'))
+  assert.ok(releaseStep, 'Release workflow 必须创建 GitHub Release')
+  assert.equal(releaseStep.with.target_commitish, '${{ github.sha }}', '新建 tag 不得回退到默认分支的最新提交')
 })
 

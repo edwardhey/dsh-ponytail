@@ -6,6 +6,23 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-28
+
+### Changed
+
+- **Fork 独立发布**：包名与内部插件 ID 从 `@wenaixi/dsh-ponytail` 改为 `@edwardhey/dsh-ponytail`，版本从 `5.6.7` 重置为 `1.0.0`。
+- **GitHub 直接安装**：发布流程改为创建 GitHub Release，用户可通过 `github:edwardhey/dsh-ponytail#v1.0.0` 安装，不再依赖 npm 账号或 npm registry。
+- **元信息归属**：`repository`、`homepage`、`bugs` 指向 edwardhey 的 fork；`author` 与 MIT `LICENSE` 保留原作者 Dietrich Gebert 的信息。
+
+### Added
+
+- **插件市场展示**：新增 `dsh-market/market.json`、中英文市场文案和两张 Ponytail 模式截图；README 顶部同步展示主图，兼容市场自动提取轮播。
+
+### Credits
+
+- Fork 自 [Wenaixi/dsh-ponytail](https://github.com/Wenaixi/dsh-ponytail)。
+- 原始项目 [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) 的 MIT 版权与许可声明继续保留。
+
 ## [5.6.7] - 2026-11-25
 
 ### Changed
@@ -365,7 +382,8 @@
 
 - 首个 DSH 移植版本：单一插件包，`dsh.bundle.patch` 挂载，`PONYTAIL_DEFAULT_MODE` 三级回退且 `review` 不可作默认，全部文案中文化，触发词兼容中英文。
 
-[Unreleased]: https://github.com/Wenaixi/dsh-ponytail/compare/v5.4.0...HEAD
+[Unreleased]: https://github.com/edwardhey/dsh-ponytail/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/edwardhey/dsh-ponytail/releases/tag/v1.0.0
 [5.4.0]: https://github.com/Wenaixi/dsh-ponytail/compare/v5.3.2...v5.4.0
 [5.3.2]: https://github.com/Wenaixi/dsh-ponytail/compare/v5.3.1...v5.3.2
 [5.3.1]: https://github.com/Wenaixi/dsh-ponytail/compare/v5.3.0...v5.3.1

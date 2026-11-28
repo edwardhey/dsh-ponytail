@@ -69,7 +69,7 @@ visible instead of silently ignored.
 ## Update
 
 ```bash
-dsh plugin --profile <name> add @wenaixi/dsh-ponytail
+dsh plugin --profile <name> add "github:edwardhey/dsh-ponytail#v1.0.0"
 ```
 
 Restart the host after updating: a plugin entry's artifact fingerprint is

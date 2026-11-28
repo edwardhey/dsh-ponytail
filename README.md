@@ -2,35 +2,41 @@
 
 [English](./README.md) | [简体中文](./README.zh-CN.md)
 
-[![npm](https://img.shields.io/npm/v/@wenaixi%2Fdsh-ponytail?label=npm&color=CB3837)](https://www.npmjs.com/package/@wenaixi/dsh-ponytail)
+[![GitHub release](https://img.shields.io/github/v/release/edwardhey/dsh-ponytail?label=release&color=7c3aed)](https://github.com/edwardhey/dsh-ponytail/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-Plugin-7c3aed)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-5FA04E)](https://nodejs.org)
-[![pnpm](https://img.shields.io/badge/pnpm-%3E%3D11-F69220)](https://pnpm.io)
+[![pnpm](https://img.shields.io/badge/pnpm-%3E%3D11-F69200)](https://pnpm.io)
 
 <p align="center">
-  <img src="./assets/logo.png" alt="@wenaixi/dsh-ponytail" width="128" height="128"><br/>
+  <img src="./assets/logo.png" alt="@edwardhey/dsh-ponytail" width="128" height="128"><br/>
   <em>The best code is the code you never wrote.</em>
 </p>
 
-A DeepSeek Harness (DSH) port of [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail), maintained independently (ADR-0010). Injects the 7-rung ladder directly into system prompts, provides 6 specialized skills, and registers zero tools.
+A DeepSeek Harness (DSH) port of [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail), forked from [Wenaixi/dsh-ponytail](https://github.com/Wenaixi/dsh-ponytail) and maintained independently by edwardhey (ADR-0010). Injects the 7-rung ladder directly into system prompts, provides 6 specialized skills, and registers zero tools.
+
+<p align="center">
+  <img src="./dsh-market/screenshots/01-ponytail-modes.png" alt="Ponytail mode selector with off, lite, full, and ultra in the DSH composer" width="960">
+</p>
 
 ## What it is
 
 A counter-weight to LLM boilerplate and over-engineering: deletion over addition, boring over clever, and fewest files possible. Challenge requirements before writing code (YAGNI), prioritize existing functions and standard libraries, and solve in one line when possible.
 
-Features a **Zero Cache Miss Architecture** (ADR-0012): session baseline is locked permanently, and dynamic intensity switches take effect via turn-end reminders, leaving historical prompt / KV cache 100% untouched across long conversations. Ships as a pure `dsh.bundle`, writes zero garbage to your home root, uninstalls cleanly, and rebuilds itself through HMR.
+Features a **Zero Cache Miss Architecture** (ADR-0012) for non-off mode switches: the session baseline is locked permanently, and dynamic intensity changes take effect via turn-end reminders, leaving historical prompt / KV cache 100% untouched across long conversations. The `off` boundary is the documented exception and costs one cache rebuild. Ships as a pure `dsh.bundle`, writes zero garbage to your home root, uninstalls cleanly, and rebuilds itself through HMR.
 
 ## Install
 
 Needs the DSH runtime (`npm i -g @deepseek-ai/dsh`). Node and pnpm floors are in the badges above. Examples use the `web` profile; substitute your own profile name.
 
+Install directly from GitHub; no npm account or npm publication is required. Build artifacts are committed, so no install-time build approval is needed.
+
 ```bash
-# Install (automatic HMR reload)
-dsh plugin --profile web add @wenaixi/dsh-ponytail
+# Install v1.0.0 (automatic HMR reload)
+dsh plugin --profile web add "github:edwardhey/dsh-ponytail#v1.0.0"
 
 # Remove
-dsh plugin --profile web remove @wenaixi/dsh-ponytail
+dsh plugin --profile web remove @edwardhey/dsh-ponytail
 
 # Inspect composed patch tree
 dsh --profile web --dump-config | grep -A2 ponytail
@@ -111,7 +117,7 @@ pnpm typecheck              # tsc --noEmit
 pnpm build                  # tsc into lib/, scripts/build-client.mjs generates lib/client.js
 node scripts/verify.mjs     # Static contract gates: artifacts, skills, zero tools, slots, locales
 node scripts/docs-verify.mjs # Documentation and version consistency gates
-node scripts/behavior.test.mjs  # Behavioral test suite (113 tests pass)
+node scripts/behavior.test.mjs  # Behavioral test suite
 
 dsh --profile web --patch ./cordis.patch.yml --dump-config  # Verify patch parsing
 pnpm dsh web --patch ./cordis.patch.yml   # Hot reload dev runner
@@ -123,6 +129,7 @@ MIT. Full text in [LICENSE](./LICENSE).
 
 ## Credits
 
-- Upstream [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)
+- Original upstream [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)
+- Fork source [Wenaixi/dsh-ponytail](https://github.com/Wenaixi/dsh-ponytail)
 - [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) for the plugin architecture and runtime
 - [dsh-plugin-dev](https://github.com/Wenaixi/dsh-plugin-dev) for DSH plugin development patterns and architectural guidelines

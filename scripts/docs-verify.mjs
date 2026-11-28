@@ -20,6 +20,10 @@ for (const text of ['https://github.com/DietrichGebert/ponytail']) {
 if (!readme.includes('maintained independently') && !readmeZh.includes('独立维护')) {
   failures.push('README 缺少独立维护策略说明')
 }
+const githubInstallSource = `github:${pkg.name.replace(/^@/, '')}#v${pkg.version}`
+if (!readme.includes(githubInstallSource) || !readmeZh.includes(githubInstallSource)) {
+  failures.push('README 缺少当前版本的 GitHub 安装命令：' + githubInstallSource)
+}
 if (readme.includes('bump:dsh')) failures.push('README 仍包含已废弃的 bump:dsh')
 
 const changelog = await read('CHANGELOG.md')
@@ -27,6 +31,7 @@ if (!changelog.includes('## [' + pkg.version + ']')) failures.push('CHANGELOG �
 
 const publish = await read('.github/workflows/publish.yml')
 if (publish.includes('Behavior tests (61 cases)')) failures.push('publish workflow 写死旧测试数量')
+if (publish.includes('npm publish')) failures.push('GitHub 发布流程仍依赖 npm publish')
 
 const adr = await read('docs/adr/0008-independent-local-versioning.md')
 for (const text of ['5.0.0', '4.10.3', '独立', '不再由版本脚本生成']) {  // ADR-0008 是历史决策快照，版本号不随之更新

@@ -15,6 +15,8 @@
 
 从本地 `5.0.0` 开始，`@wenaixi/dsh-ponytail` 使用独立的标准 SemVer `x.y.z`。本地版本由 `package.json.version` 唯一决定，并由 `scripts/version.mjs` 读写。
 
+2026-11-28 的 fork 发布将包名改为 `@edwardhey/dsh-ponytail`，并将本地版本重置为 `1.0.0`。上文的 `@wenaixi/dsh-ponytail` 与 `5.0.0` 保留为历史决策快照；当前包名与版本仍只以 `package.json` 为准。
+
 上游版本只作为参考快照记录在 README、CHANGELOG 和维护文档中。上游发布新版不会自动改变本地版本，也不会触发本地依赖升级、构建或发布。是否吸收上游变化必须经过本地兼容性评估、实现、测试和文档更新。
 
 ## 版本含义

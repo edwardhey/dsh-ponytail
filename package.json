@@ -1,7 +1,7 @@
 {
-  "name": "@wenaixi/dsh-ponytail",
-  "version": "5.6.7",
-  "description": "DeepSeek Harness plugin: DietrichGebert/ponytail lazy senior mode & 7-rung ladder port, 6 skills with bilingual descriptions & per-skill toggles, zero tools, zero-cache-miss | DeepSeek Harness 插件：DietrichGebert/ponytail 懒人 senior 模式与七阶梯子完美移植，6 个技能描述双语自由切换，各个技能自由开关，零 tool 注册，全场景零缓存破坏",
+  "name": "@edwardhey/dsh-ponytail",
+  "version": "1.0.0",
+  "description": "DeepSeek Harness plugin for DietrichGebert/ponytail: four intensity modes, six focused skills, per-skill toggles, and cache-friendly mode switching. | DeepSeek Harness 插件：Ponytail 四档强度、6 个专项技能、逐技能开关与缓存友好的模式切换。",
   "type": "module",
   "main": "lib/ponytail.js",
   "types": "lib/ponytail.d.ts",
@@ -10,9 +10,11 @@
     "skills/",
     "assets/logo.png",
     "assets/icon.png",
+    "dsh-market/",
     "locale/",
     "cordis.patch.yml",
     "README.md",
+    "README.zh-CN.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
@@ -62,14 +64,20 @@
     "name": "Dietrich Gebert",
     "url": "https://github.com/DietrichGebert"
   },
+  "maintainers": [
+    {
+      "name": "edwardhey",
+      "url": "https://github.com/edwardhey"
+    }
+  ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Wenaixi/dsh-ponytail.git"
+    "url": "git+https://github.com/edwardhey/dsh-ponytail.git"
   },
-  "homepage": "https://github.com/Wenaixi/dsh-ponytail#readme",
+  "homepage": "https://github.com/edwardhey/dsh-ponytail#readme",
   "icon": "assets/icon.png",
   "bugs": {
-    "url": "https://github.com/Wenaixi/dsh-ponytail/issues"
+    "url": "https://github.com/edwardhey/dsh-ponytail/issues"
   },
   "keywords": [
     "dsh",

@@ -1,6 +1,6 @@
 # CONTEXT.md — dsh-ponytail 领域模型与架构契约
 
-> 本文件是 `@wenaixi/dsh-ponytail` 的领域模型统一语汇库（Ubiquitous Language）与架构设计契约，基于 `codebase-design` 与深模块设计原则编撰。
+> 本文件是 `@edwardhey/dsh-ponytail` 的领域模型统一语汇库（Ubiquitous Language）与架构设计契约，基于 `codebase-design` 与深模块设计原则编撰。
 
 ---
 
