@@ -17,8 +17,9 @@ export declare function render(skillDir: string, mode: string): string;
 export declare function renderPromptSection(skillDir: string, state: PonytailState, context?: unknown): string;
 /**
  * 对齐官方 @deepseek-ai/dsh-tool-skill 的 renderCatalogUpdate 范式：
- * 当会话内命令切档或全局配置变更导致旧会话跟随更新时，绝不修改顶层 SystemPrompt 前缀（100% 保护历史缓存），
- * 而是生成带有 <system-reminder> 的增量系统提醒，在当前轮次末尾追加，大模型当轮以最高注意力即时生效。
+ * 会话内切档时，顶层前缀已由 renderPromptSection 跟随 effectiveMode 更新，
+ * 另生成带 <system-reminder> 的增量系统提醒在当前轮次末尾追加，
+ * 借近因偏差强化当轮即时生效。
  */
 export declare function renderModeUpdate(newMode: string | null, previousMode?: string | null, skillDir?: string): string;
 //# sourceMappingURL=ponytail-instructions.d.ts.map

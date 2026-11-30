@@ -4,6 +4,8 @@
 - **日期**：2026-10-09
 - **相关决策**：[ADR-0003](./0003-stateless-instructions-rendering.md), [ADR-0006](./0006-priority-config-convergence.md), [ADR-0012](./0012-zero-cache-miss-session-baseline-and-turn-override.md)
 
+> 注：ADR-0012 已被取代，顶部前缀现跟随 `effectiveMode`。本文的 TurnCoordinator 深模块结论仍有效，但其中的「顶层基线不可变 / KV Cache 100% 命中」不变量已不再成立。
+
 ---
 
 ## 背景与问题陈述

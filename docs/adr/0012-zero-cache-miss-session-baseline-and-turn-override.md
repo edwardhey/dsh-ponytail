@@ -1,8 +1,14 @@
 # 12. 采用会话基线锁定与当前轮次末尾追加机制实现零缓存破坏模式切换
 
-- **状态 (Status)**: 已采纳 (Accepted)
+- **状态 (Status)**: 已取代 (Superseded) — 顶部前缀改为跟随 `effectiveMode`，见下方「取代说明」
 - **日期 (Date)**: 2026-10-08
 - **决策者 (Deciders)**: Ponytail 架构小组
+
+## 取代说明 (Superseded by)
+
+用户要求顶部前缀与当前档位一致，`renderPromptSection` 已改为渲染 `sessionState.effectiveMode`，
+不再锁定 `baselineMode`。切档时顶层前缀会更新，历史 Prompt 缓存会失效；尾部 `<system-reminder>`
+增量仍保留，用于借近因偏差强化当轮即时生效。`baselineMode` 字段仍持久化，但不再用于注入渲染。
 
 ## 背景与上下文 (Context)
 

@@ -60,7 +60,7 @@ export interface CommandDispatcher {
 /**
  * 创建高内聚的命令调度器深模块
  * 将文本提取、指令语法解析、状态机流转与副作用执行完整封装
- * 支持可选的 sessionId 会话作用域，实现多会话模式隔离与零缓存破坏调度
+ * 支持可选的 sessionId 会话作用域，实现多会话模式隔离
  */
 export declare function createCommandDispatcher(env: CommandDispatcherEnv): CommandDispatcher;
 /** 统一从多层级宿主上下文对象中安全提取会话 ID（向前兼容重导出，单一真源归 ponytail-config） */
@@ -81,7 +81,7 @@ export interface TurnCoordinator {
  *
  * 严守 6 大不变量：
  * 1. Waterfall 不断链（异常捕获并穿透）；
- * 2. KV Cache 保护（顶层基线不可变，所有动态变动收敛在当前轮次尾部）；
+ * 2. 顶层前缀跟随 effectiveMode，尾部增量用于强化当轮即时生效；
  * 3. 单通知幂等（同轮重试时原地替换，绝不重复 push）；
  * 4. 发射标记收敛时机（仅在 downstream.kind === 'enter' 后标记已发射）；
  * 5. 多会话隔离（基于 sessionId 独立闭环）；

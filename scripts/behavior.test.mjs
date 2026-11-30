@@ -480,7 +480,27 @@ test('renderPromptSection: 关闭态零注入——已有会话全局切 off 与
   state.syncGlobalModeToSessions('off')
   state.setSessionMode('s4', 'lite')
   assert.equal(state.getSession('s4').effectiveMode, 'lite')
-  assert.match(renderPromptSection(skillDir, state, { session: { id: 's4' } }), /PONYTAIL active - level: full/)
+  assert.match(renderPromptSection(skillDir, state, { session: { id: 's4' } }), /PONYTAIL active - level: lite/)
+})
+
+test('renderPromptSection: 具名会话切档后顶部前缀跟随 effectiveMode', () => {
+  const storage = createMemoryStorage()
+  const state = createPonytailState({ storage })
+  state.set('full')
+  state.getSession('s1')
+  assert.match(renderPromptSection(skillDir, state, { session: { id: 's1' } }), /PONYTAIL active - level: full/)
+
+  state.setSessionMode('s1', 'lite')
+  const litePrompt = renderPromptSection(skillDir, state, { session: { id: 's1' } })
+  assert.match(litePrompt, /PONYTAIL active - level: lite/)
+  assert.match(litePrompt, /\|\s*\*\*lite\*\*\s*\|/)
+  assert.doesNotMatch(litePrompt, /\|\s*\*\*full\*\*\s*\|/)
+
+  state.setSessionMode('s1', 'ultra')
+  const ultraPrompt = renderPromptSection(skillDir, state, { session: { id: 's1' } })
+  assert.match(ultraPrompt, /PONYTAIL active - level: ultra/)
+  assert.match(ultraPrompt, /\|\s*\*\*ultra\*\*\s*\|/)
+  assert.doesNotMatch(ultraPrompt, /\|\s*\*\*lite\*\*\s*\|/)
 })
 
 
@@ -1983,7 +2003,7 @@ test('C18 增量通知: renderModeUpdate 生成标准 <system-reminder> 瞬态�
   assert.ok(offNotice.includes('Normal development mode applies for this session'))
 })
 
-test('C19 零缓存破坏: 会话内切档绝不改变 SystemPrompt 前缀（100% 保护历史 KV Cache）', async () => {
+test('C19 顶部跟随当前档位: 会话内切档同步更新 SystemPrompt 前缀', async () => {
   let sectionFn
   const handlers = {}
   const ctx = {
@@ -2007,9 +2027,10 @@ test('C19 零缓存破坏: 会话内切档绝不改变 SystemPrompt 前缀（100
     async () => ({ kind: 'enter', messages: [] })
   )
 
-  // 关键断言：切档后再次读取 SystemPrompt，前缀文本绝对 100% 保持为基线 full，绝不发生变化！
+  // 关键断言：切档后再次读取 SystemPrompt，前缀必须跟随 effectiveMode 变为 ultra
   const promptAfterSwitch = String(sectionFn(sessionContext))
-  assert.equal(promptAfterSwitch, initialPrompt, '切档后顶层 SystemPrompt 文本必须逐字节完全不变，确保历史缓存 100% 命中！')
+  assert.match(promptAfterSwitch, /active - level: ultra/, '切档后顶部前缀必须跟随当前档位')
+  assert.notEqual(promptAfterSwitch, initialPrompt)
 })
 
 test('C20 尾部追加与幂等性: agent/pre-step 切档轮次追加通知，后续轮次不重复追加', async () => {
@@ -2052,7 +2073,7 @@ test('C20 尾部追加与幂等性: agent/pre-step 切档轮次追加通知，�
   assert.equal(step3.messages.length, 1, '后续轮次幂等稳定，绝不重复追加通知')
 })
 
-test('C21 全局修改隔离: 全局改默认档不影响已存在会话的前缀缓存，新会话自动采用新档', async () => {
+test('C21 全局修改跟随: 跟随型会话顶部前缀随全局新档更新，新会话也采用新档', async () => {
   let sectionFn
   const handlers = {}
   const ctx = {
@@ -2075,9 +2096,10 @@ test('C21 全局修改隔离: 全局改默认档不影响已存在会话的前�
   globalMode = 'ultra'
   handlers['loader/volatile-update']([['defaultMode']])
 
-  // 关键断言 1：旧会话的 SystemPrompt 依然绝对锁定为初始 full 基线（零缓存破坏）
+  // 关键断言 1：跟随型旧会话的 SystemPrompt 顶部前缀同步为新全局档 ultra
   const oldPromptAfterGlobal = String(sectionFn(oldSessionTarget))
-  assert.equal(oldPromptAfterGlobal, oldPromptInitial, '全局修改后旧会话的顶层前缀必须保持基线不变')
+  assert.match(oldPromptAfterGlobal, /active - level: ultra/, '全局修改后跟随型旧会话的顶部前缀应同步为新档')
+  assert.notEqual(oldPromptAfterGlobal, oldPromptInitial)
 
   // 关键断言 2：新建会话直接采用新的 ultra 基线
   const newSessionTarget = { agent: { session: { id: 'sess-new-4' } } }
