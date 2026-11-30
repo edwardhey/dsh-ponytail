@@ -503,6 +503,16 @@ test('renderPromptSection: 具名会话切档后顶部前缀跟随 effectiveMode
   assert.doesNotMatch(ultraPrompt, /\|\s*\*\*lite\*\*\s*\|/)
 })
 
+test('renderPromptSection: system-prompt 组装上下文 { agent: { id } } 同样按会话档位渲染', () => {
+  const storage = createMemoryStorage()
+  const state = createPonytailState({ storage })
+  state.set('full')
+  state.setSessionMode('s1', 'lite')
+  const prompt = renderPromptSection(skillDir, state, { agent: { id: 's1' } })
+  assert.match(prompt, /PONYTAIL active - level: lite/)
+  assert.doesNotMatch(prompt, /\|\s*\*\*full\*\*\s*\|/)
+})
+
 
 test('readFullConfig / writeFullConfig / resetFullConfig: 正确读写配置与一键重置', async () => {
   const { readFullConfig, writeFullConfig, resetFullConfig } = await import('../lib/ponytail-config.js')
